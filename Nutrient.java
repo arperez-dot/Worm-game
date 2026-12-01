@@ -21,6 +21,11 @@ public class Nutrient {
         return position;
     }
 
+    // Shifts the nutrient (used when the grid expands on all sides)
+    public void shift(int dx, int dy) {
+        position.translate(dx, dy);
+    }
+
     // Places nutrient at a new free position (keeps old one if grid is full)
     public void respawn(Grid grid, Collection<Point> occupied) {
         Point next = grid.randomFreePosition(occupied);
