@@ -12,6 +12,7 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
     private static final int MIN_DELAY = 40;           // fastest the snake can get
     private static final int SPEED_UP_INTERVAL = 10000; // speed up every 10 seconds
     private static final int SPEED_UP_STEP = 5;        // ms removed per speed-up
+    private static final int FREEZE_DURATION = 200;    // ms the game freezes on a collision
 
     private final Grid grid;
     private final Snake snake;
@@ -27,6 +28,8 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
     private final int expansionInterval = 30000; // 30 seconds
 
     private long lastSpeedUpTime;
+
+    private long freezeUntil = 0;   // game is frozen until this time (ms)
 
     private long lastDirtTime;
     private final int dirtInterval = 1000;       // 1 dirt block per second
@@ -79,6 +82,12 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
 
         field.dispose();
 
+        // Flash the screen red during a collision freeze frame
+        if (!gameOver && System.currentTimeMillis() < freezeUntil) {
+            g.setColor(new Color(255, 0, 0, 70));
+            g.fillRect(0, 0, getWidth(), getHeight());
+        }
+
         // Score and health
         g.setColor(Color.WHITE);
         g.setFont(new Font("Arial", Font.BOLD, 16));
@@ -110,6 +119,12 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
             return;
         }
 
+        // Freeze frame: hold the current picture until the freeze ends
+        if (System.currentTimeMillis() < freezeUntil) {
+            repaint();
+            return;
+        }
+
         // Apply the player's queued direction, then look one step ahead
         snake.applyDirection();
         Point next = snake.getNextHead();
@@ -129,6 +144,7 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
             }
 
             snake.takeDamage();
+            startFreeze();
 
             // Keep going straight through dirt or the snake's own body.
             // A wall can't be passed, so the snake stays put and keeps its
@@ -177,6 +193,16 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
         }
 
         repaint();
+    }
+
+    // Pauses the game briefly; the game's timers are pushed back so the
+    // freeze doesn't count toward dirt, expansion or speed-up timing
+    private void startFreeze() {
+        freezeUntil = System.currentTimeMillis() + FREEZE_DURATION;
+
+        lastDirtTime += FREEZE_DURATION;
+        lastExpansionTime += FREEZE_DURATION;
+        lastSpeedUpTime += FREEZE_DURATION;
     }
 
     // Cells occupied by the snake
