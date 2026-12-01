@@ -13,6 +13,7 @@ import java.util.Set;
 public class Grid {
 
     private static final int MAX_SIZE = 32;
+    private static final int EXPAND_MARGIN = 2;
 
     private int columns;
     private int rows;
@@ -60,12 +61,27 @@ public class Grid {
                position.y >= 0 && position.y < rows;
     }
 
-    // Expands the grid by 4 in each direction
+    // Number of cells added on EACH side when the grid expands
+    public int getExpandMargin() {
+        return EXPAND_MARGIN;
+    }
+
+    // Expands the grid on all four sides (2 cells per side). Existing cells
+    // move by the margin so everything keeps its place on screen; dirt is
+    // shifted here, the caller must shift the snake and nutrient.
     public boolean expand() {
 
-        if (columns + 4 <= MAX_SIZE && rows + 4 <= MAX_SIZE) {
-            columns += 4;
-            rows += 4;
+        int growth = EXPAND_MARGIN * 2;
+
+        if (columns + growth <= MAX_SIZE && rows + growth <= MAX_SIZE) {
+
+            columns += growth;
+            rows += growth;
+
+            for (Point d : dirt) {
+                d.translate(EXPAND_MARGIN, EXPAND_MARGIN);
+            }
+
             return true;
         }
 
