@@ -94,7 +94,7 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
 
         g.drawString("Score: " + score, 10, 20);
         g.drawString("HP: " + snake.getHealthPoints(), 150, 20);
-
+      
         // Game over screen
         if (gameOver) {
 
@@ -173,9 +173,13 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
             lastDirtTime = now;
         }
 
-        // Expand the grid every 30 seconds inside the already-large window
+        // Expand the grid on all four sides every 30 seconds
         if (now - lastExpansionTime >= expansionInterval) {
-            grid.expand();
+            if (grid.expand()) {
+                int margin = grid.getExpandMargin();
+                snake.shift(margin, margin);
+                nutrient.shift(margin, margin);
+            }
             lastExpansionTime = now;
         }
 
