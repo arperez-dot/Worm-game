@@ -85,7 +85,6 @@ public class SnakeGame extends JPanel implements ActionListener, KeyListener {
 
         g.drawString("Score: " + score, 10, 20);
         g.drawString("HP: " + snake.getHealthPoints(), 150, 20);
-        g.drawString("Grid: " + grid.getColumns() + " x " + grid.getRows(), 250, 20);
 
         // Game over screen
         if (gameOver) {
