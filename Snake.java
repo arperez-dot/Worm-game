@@ -61,6 +61,14 @@ public class Snake {
         velocityY = pendingY;
     }
 
+    // Shifts the whole snake (used when the grid expands on all sides)
+    public void shift(int dx, int dy) {
+        head.translate(dx, dy);
+        for (Point part : body) {
+            part.translate(dx, dy);
+        }
+    }
+
     // Where the head will be after the next move
     public Point getNextHead() {
         return new Point(head.x + velocityX, head.y + velocityY);
