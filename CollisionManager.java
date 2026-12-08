@@ -5,6 +5,26 @@ import java.util.ArrayList;
 
 public class CollisionManager {
 
+    // Works out what the snake would hit by moving to nextHead
+    public CollisionType classify(Point nextHead, Snake snake, Grid grid, Nutrient nutrient) {
+
+        if (checkWallCollision(nextHead, grid)) {
+            return CollisionType.WALL;
+        }
+
+        if (getCollidingDirt(nextHead, grid) != null) {
+            return CollisionType.DIRT;
+        }
+
+        boolean grow = checkNutrientCollision(nextHead, nutrient);
+
+        if (checkSelfCollision(nextHead, snake, grow)) {
+            return CollisionType.SELF;
+        }
+
+        return grow ? CollisionType.NUTRIENT : CollisionType.FREE;
+    }
+
     // Checks if two positions overlap
     public boolean checkCollision(Point a, Point b) {
         return a.x == b.x && a.y == b.y;
