@@ -41,7 +41,12 @@ public class Brick {
     public Point getPosition() {
         return position;
     }
-
+    public boolean isShielded() {
+        return !guards.isEmpty();
+    }
+    public boolean canBeBrokenByHead() {
+        return !isShielded();
+    }
     public int getDurability() {
         return durability;
     }
