@@ -8,7 +8,7 @@ import javax.swing.*;
 
 public class SnakeGame extends JPanel implements ActionListener {
 
-    private static final int START_DELAY = 100;        // ms per move at the start
+    private static final int START_DELAY = 150;        // ms per move at the start
 
     // The world (rebuilt for every new game)
     private Grid grid;
