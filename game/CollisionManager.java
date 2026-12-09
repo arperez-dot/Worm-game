@@ -78,8 +78,6 @@ public class CollisionManager {
                         events.publish(GameEvent.BRICK_DAMAGED);
                     }
                 }
-            } else if (grid.hasDirt(next)) {
-                blocked = true;
             }
         }
 
