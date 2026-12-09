@@ -87,16 +87,25 @@ public enum CollisionType {
     }
 
     // The snake rams a brick: the brick is destroyed, the snake loses a segment
-    private static void ramBrick(SnakeGame game, Point cell) {
-        Grid grid = game.getGrid();
-        grid.removeBrick(grid.getBrickAt(cell));
-
-        if (game.damageSnake()) {
-            game.getEvents().publish(GameEvent.BRICK_RAMMED);
-        }
-
-        advanceIfAlive(game);
-    }
+	 private static void ramBrick(SnakeGame game, Point cell) {
+	     Grid grid = game.getGrid();
+	     Brick brick = grid.getBrickAt(cell);
+	
+	     if (brick.isShielded()) {
+	         if (game.damageSnake()) {
+	             game.getEvents().publish(GameEvent.BRICK_RAMMED);
+	         }
+	         return;   // no move, the brick stays
+	     }
+	
+	     grid.removeBrick(brick);
+	
+	     if (game.damageSnake()) {
+	         game.getEvents().publish(GameEvent.BRICK_RAMMED);
+	     }
+	
+	     advanceIfAlive(game);
+	 }
 
     // The snake bites its own body: it loses a segment but keeps going
     private static void biteSelf(SnakeGame game) {
