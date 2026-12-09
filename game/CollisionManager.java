@@ -56,6 +56,11 @@ public class CollisionManager {
 
         if (!grid.isInside(next)) {
             blocked = true;
+        } else if (grid.hasDirt(next)) {
+            blocked = true;
+
+            // The ball breaks the dirt it hits
+            grid.removeDirt(next);
         } else {
             Brick brick = grid.getBrickAt(next);
 
