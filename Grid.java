@@ -145,19 +145,6 @@ public class Grid {
         g.setColor(new Color(15, 15, 15));
         g.fillRect(0, 0, getWidth(), getHeight());
 
-        // Grid lines
-        g.setColor(Color.DARK_GRAY);
-
-        for (int i = 0; i <= columns; i++) {
-            g.drawLine(i * tileSize, 0,
-                       i * tileSize, getHeight());
-        }
-
-        for (int i = 0; i <= rows; i++) {
-            g.drawLine(0, i * tileSize,
-                       getWidth(), i * tileSize);
-        }
-
         // Dirt
         g.setColor(new Color(139, 69, 19));
 
