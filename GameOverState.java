@@ -3,14 +3,14 @@ package game;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
-import java.awt.event.KeyEvent;
 
-// State pattern: game-over screen
+// State pattern: game-over screen with the final score and the high scores
 public class GameOverState implements GameState {
 
     @Override
     public void enter(SnakeGame game) {
-        game.getGameLoop().stop();
+        // Observers react: the score is saved and the music stops
+        game.getEvents().publish(GameEvent.GAME_OVER);
     }
 
     @Override
@@ -23,23 +23,36 @@ public class GameOverState implements GameState {
 
         game.drawField(g);
         game.drawHud(g);
+        game.drawOverlay(g);
+
+        int cy = game.getHeight() / 2;
 
         g.setColor(Color.RED);
-        g.setFont(new Font("Arial", Font.BOLD, 35));
+        g.setFont(new Font("Arial", Font.BOLD, 45));
+        game.drawCentered(g, "GAME OVER", cy - 150);
 
-        g.drawString("GAME OVER",
-            game.getWidth() / 2 - 110,
-            game.getHeight() / 2);
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Arial", Font.PLAIN, 22));
+        game.drawCentered(g, "Final Score: " + game.getScoreManager().getScore(), cy - 105);
 
+        if (game.getHighScores().isNewHighScore()) {
+            g.setColor(Color.YELLOW);
+            g.setFont(new Font("Arial", Font.BOLD, 20));
+            game.drawCentered(g, "NEW HIGH SCORE!", cy - 75);
+        }
+
+        MenuState.drawHighScores(game, g, cy - 20);
+
+        g.setColor(Color.WHITE);
         g.setFont(new Font("Arial", Font.PLAIN, 18));
-
-        g.drawString("Final Score: " + game.getScoreManager().getScore(),
-            game.getWidth() / 2 - 65,
-            game.getHeight() / 2 + 35);
+        game.drawCentered(g, "Press ENTER to return to the menu", cy + 200);
     }
 
     @Override
-    public void keyPressed(SnakeGame game, KeyEvent e) {
-        // Input is ignored after game over
+    public void handleInput(SnakeGame game, InputHandler.Action action) {
+
+        if (action == InputHandler.Action.CONFIRM) {
+            game.setState(new MenuState());
+        }
     }
 }

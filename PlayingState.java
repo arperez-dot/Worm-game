@@ -3,36 +3,28 @@ package game;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Point;
-import java.awt.event.KeyEvent;
-import java.util.List;
+import java.util.Iterator;
 import javax.swing.Timer;
 
 // State pattern: active gameplay. Also an Observer, so it can react to hits
 // with the collision freeze frame.
 public class PlayingState implements GameState, GameEventListener {
 
-    private static final int MIN_DELAY = 40;           // fastest the snake can get
-    private static final int SPEED_UP_INTERVAL = 10000; // speed up every 10 seconds
-    private static final int SPEED_UP_STEP = 5;        // ms removed per speed-up
-    private static final int FREEZE_DURATION = 200;    // ms the game freezes on a collision
+    private static final int MIN_DELAY = 40;              // fastest the snake can get
+    private static final long SPEED_UP_INTERVAL = 10000;  // speed up every 10 seconds
+    private static final int SPEED_UP_STEP = 5;           // ms removed per speed-up
+    private static final long EXPANSION_INTERVAL = 30000; // grid grows every 30 seconds
+    private static final int FREEZE_DURATION = 200;       // ms the game freezes on a hit
+    private static final int BALL_STEPS = 2;              // balls move faster than the snake
 
-    private long lastExpansionTime;
-    private final int expansionInterval = 30000; // 30 seconds
+    // Times on the game clock, which only runs while the game is being played
+    private long lastExpansion = 0;
+    private long lastSpeedUp = 0;
 
-    private long lastSpeedUpTime;
-
-    private long freezeUntil = 0;   // game is frozen until this time (ms)
-
-    private long lastDirtTime;
-    private final int dirtInterval = 1000;       // 1 dirt block per second
+    private long freezeUntil = 0;   // real time (ms) the freeze frame ends
 
     @Override
     public void enter(SnakeGame game) {
-        long now = System.currentTimeMillis();
-        lastExpansionTime = now;
-        lastSpeedUpTime = now;
-        lastDirtTime = now;
-
         game.getEvents().subscribe(this);
     }
 
@@ -41,14 +33,15 @@ public class PlayingState implements GameState, GameEventListener {
         game.getEvents().unsubscribe(this);
     }
 
-    // Observer: every kind of hit triggers the freeze frame
+    // Observer: every hit that hurts the snake triggers the freeze frame
     @Override
     public void onGameEvent(GameEvent event) {
         switch (event) {
             case WALL_HIT:
             case SELF_HIT:
             case DIRT_BROKEN:
-                startFreeze();
+            case BRICK_RAMMED:
+                freezeUntil = System.currentTimeMillis() + FREEZE_DURATION;
                 break;
             default:
                 break;
@@ -58,15 +51,33 @@ public class PlayingState implements GameState, GameEventListener {
     @Override
     public void update(SnakeGame game) {
 
-        // Freeze frame: hold the current picture until the freeze ends
+        // Freeze frame: hold the current picture. The game clock stays
+        // still, so the freeze doesn't count toward any timer.
         if (System.currentTimeMillis() < freezeUntil) {
             game.repaint();
             return;
         }
 
+        game.advanceClock();
+
         Snake snake = game.getSnake();
-        Grid grid = game.getGrid();
-        Nutrient nutrient = game.getNutrient();
+        CollisionManager collisions = game.getCollisionManager();
+
+        // Balls move first
+        Iterator<Ball> it = game.getBalls().iterator();
+
+        while (it.hasNext()) {
+            Ball ball = it.next();
+            boolean finished = false;
+
+            for (int i = 0; i < BALL_STEPS && !finished; i++) {
+                finished = collisions.stepBall(ball, game);
+            }
+
+            if (finished) {
+                it.remove();
+            }
+        }
 
         // Apply the player's queued direction, then look one step ahead
         snake.applyDirection();
@@ -74,36 +85,30 @@ public class PlayingState implements GameState, GameEventListener {
 
         // Strategy + Factory Method: find out what the snake is about to
         // hit, create the matching effect and apply it
-        CollisionType hit = game.getCollisionManager().classify(next, snake, grid, nutrient);
+        CollisionType hit = collisions.classify(next, snake, game.getGrid(), game.getNutrient());
         CollisionEffect effect = hit.createEffect(next);
         effect.apply(game);
 
-        long now = System.currentTimeMillis();
+        // Balls the snake ran into are collected
+        collisions.collectBalls(game);
 
-        // Generate dirt on a timer (not per tick, so speed-ups don't flood the grid)
-        if (now - lastDirtTime >= dirtInterval) {
-            List<Point> occupied = game.snakeCells();
-            occupied.add(nutrient.getPosition());
-            grid.spawnDirt(occupied);
-            lastDirtTime = now;
-        }
+        game.getPowerUps().update(game);
+        game.getWallSpawner().update(game);
+
+        long now = game.getClock();
 
         // Expand the grid on all four sides every 30 seconds
-        if (now - lastExpansionTime >= expansionInterval) {
-            if (grid.expand()) {
-                int margin = grid.getExpandMargin();
-                snake.shift(margin, margin);
-                nutrient.shift(margin, margin);
-            }
-            lastExpansionTime = now;
+        if (now - lastExpansion >= EXPANSION_INTERVAL) {
+            game.expandGrid();
+            lastExpansion = now;
         }
 
         // Make the snake faster over time
-        if (now - lastSpeedUpTime >= SPEED_UP_INTERVAL) {
+        if (now - lastSpeedUp >= SPEED_UP_INTERVAL) {
             Timer gameLoop = game.getGameLoop();
             int delay = Math.max(MIN_DELAY, gameLoop.getDelay() - SPEED_UP_STEP);
             gameLoop.setDelay(delay);
-            lastSpeedUpTime = now;
+            lastSpeedUp = now;
         }
 
         // End game when HP reaches zero
@@ -129,25 +134,18 @@ public class PlayingState implements GameState, GameEventListener {
     }
 
     @Override
-    public void keyPressed(SnakeGame game, KeyEvent e) {
+    public void handleInput(SnakeGame game, InputHandler.Action action) {
 
         Snake snake = game.getSnake();
 
-        switch (e.getKeyCode()) {
-            case KeyEvent.VK_UP:    snake.setDirection(0, -1); break;
-            case KeyEvent.VK_DOWN:  snake.setDirection(0, 1);  break;
-            case KeyEvent.VK_LEFT:  snake.setDirection(-1, 0); break;
-            case KeyEvent.VK_RIGHT: snake.setDirection(1, 0);  break;
+        switch (action) {
+            case UP:     snake.setDirection(0, -1); break;
+            case DOWN:   snake.setDirection(0, 1);  break;
+            case LEFT:   snake.setDirection(-1, 0); break;
+            case RIGHT:  snake.setDirection(1, 0);  break;
+            case LAUNCH: game.launchBall();         break;
+            case PAUSE:  game.setState(new PausedState(this)); break;
+            default:                                break;
         }
-    }
-
-    // Pauses the game briefly; the game's timers are pushed back so the
-    // freeze doesn't count toward dirt, expansion or speed-up timing
-    private void startFreeze() {
-        freezeUntil = System.currentTimeMillis() + FREEZE_DURATION;
-
-        lastDirtTime += FREEZE_DURATION;
-        lastExpansionTime += FREEZE_DURATION;
-        lastSpeedUpTime += FREEZE_DURATION;
     }
 }

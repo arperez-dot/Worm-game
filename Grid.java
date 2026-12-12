@@ -20,6 +20,8 @@ public class Grid {
     private final int tileSize;
 
     private final ArrayList<Point> dirt;
+    private final ArrayList<Brick> bricks;
+    private final ArrayList<PowerUp> powerUps;
     private final Random random;
 
     public Grid(int columns, int rows, int tileSize) {
@@ -28,6 +30,8 @@ public class Grid {
         this.tileSize = tileSize;
 
         dirt = new ArrayList<>();
+        bricks = new ArrayList<>();
+        powerUps = new ArrayList<>();
         random = new Random();
     }
 
@@ -67,8 +71,9 @@ public class Grid {
     }
 
     // Expands the grid on all four sides (2 cells per side). Existing cells
-    // move by the margin so everything keeps its place on screen; dirt is
-    // shifted here, the caller must shift the snake and nutrient.
+    // move by the margin so everything keeps its place on screen; dirt,
+    // bricks and power-ups are shifted here, the caller must shift the
+    // snake, nutrient and balls.
     public boolean expand() {
 
         int growth = EXPAND_MARGIN * 2;
@@ -80,6 +85,14 @@ public class Grid {
 
             for (Point d : dirt) {
                 d.translate(EXPAND_MARGIN, EXPAND_MARGIN);
+            }
+
+            for (Brick brick : bricks) {
+                brick.shift(EXPAND_MARGIN, EXPAND_MARGIN);
+            }
+
+            for (PowerUp powerUp : powerUps) {
+                powerUp.shift(EXPAND_MARGIN, EXPAND_MARGIN);
             }
 
             return true;
@@ -111,6 +124,24 @@ public class Grid {
         return free.get(random.nextInt(free.size()));
     }
 
+    // Every cell taken by dirt, bricks or power-ups
+    public List<Point> objectCells() {
+
+        List<Point> cells = new ArrayList<>(dirt);
+
+        for (Brick brick : bricks) {
+            cells.add(brick.getPosition());
+        }
+
+        for (PowerUp powerUp : powerUps) {
+            cells.add(powerUp.position());
+        }
+
+        return cells;
+    }
+
+    // ---- Dirt ----
+
     // Adds dirt on a free cell (not on existing dirt or the given cells)
     public boolean spawnDirt(Collection<Point> occupied) {
 
@@ -131,6 +162,10 @@ public class Grid {
         return dirt.removeIf(d -> d.equals(position));
     }
 
+    public boolean hasDirt(Point position) {
+        return dirt.contains(position);
+    }
+
     public ArrayList<Point> getDirt() {
         return dirt;
     }
@@ -139,23 +174,79 @@ public class Grid {
         dirt.remove(position);
     }
 
+    // ---- Bricks ----
+
+    public void addBrick(Brick brick) {
+        bricks.add(brick);
+    }
+
+    public void removeBrick(Brick brick) {
+        bricks.remove(brick);
+    }
+
+    // The brick on the given cell, or null
+    public Brick getBrickAt(Point position) {
+
+        for (Brick brick : bricks) {
+            if (brick.getPosition().equals(position)) {
+                return brick;
+            }
+        }
+
+        return null;
+    }
+
+    public ArrayList<Brick> getBricks() {
+        return bricks;
+    }
+
+    // ---- Power-ups ----
+
+    public void addPowerUp(PowerUp powerUp) {
+        powerUps.add(powerUp);
+    }
+
+    public void removePowerUp(PowerUp powerUp) {
+        powerUps.remove(powerUp);
+    }
+
+    // The power-up on the given cell, or null
+    public PowerUp getPowerUpAt(Point position) {
+
+        for (PowerUp powerUp : powerUps) {
+            if (powerUp.position().equals(position)) {
+                return powerUp;
+            }
+        }
+
+        return null;
+    }
+
+    public ArrayList<PowerUp> getPowerUps() {
+        return powerUps;
+    }
+
     public void draw(Graphics g) {
 
         // Playfield background
-        g.setColor(new Color(15, 15, 15));
+        g.setColor(new Color(92, 64, 51));
         g.fillRect(0, 0, getWidth(), getHeight());
 
         // Dirt
-        g.setColor(new Color(139, 69, 19));
-
         for (Point position : dirt) {
-            g.fill3DRect(
-                position.x * tileSize,
-                position.y * tileSize,
-                tileSize,
-                tileSize,
-                true
-            );
+
+            int x = position.x * tileSize;
+            int y = position.y * tileSize;
+
+            Textures.draw(g, "dirt", x, y, tileSize, tileSize);
+        }
+
+        for (Brick brick : bricks) {
+            brick.draw(g, tileSize);
+        }
+
+        for (PowerUp powerUp : powerUps) {
+            powerUp.draw(g, tileSize);
         }
     }
 }

@@ -36,14 +36,13 @@ public class Nutrient {
 
     public void draw(Graphics g, int tileSize) {
 
-        g.setColor(Color.RED);
+        int x = position.x * tileSize;
+        int y = position.y * tileSize;
 
-        g.fill3DRect(
-            position.x * tileSize,
-            position.y * tileSize,
-            tileSize,
-            tileSize,
-            true
-        );
+        // Uses textures/nutrient.png if it exists, otherwise the red block
+        if (!Textures.draw(g, "nutrient", x, y, tileSize, tileSize)) {
+            g.setColor(Color.RED);
+            g.fill3DRect(x, y, tileSize, tileSize, true);
+        }
     }
 }

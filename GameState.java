@@ -1,7 +1,6 @@
 package game;
 
 import java.awt.Graphics;
-import java.awt.event.KeyEvent;
 
 // State pattern: common behavior of every game state
 public interface GameState {
@@ -17,5 +16,5 @@ public interface GameState {
 
     void draw(SnakeGame game, Graphics g);
 
-    void keyPressed(SnakeGame game, KeyEvent e);
+    void handleInput(SnakeGame game, InputHandler.Action action);
 }

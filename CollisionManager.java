@@ -2,27 +2,88 @@ package game;
 
 import java.awt.Point;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Optional;
 
+// Context for the CollisionRule and BallObstacle strategies
 public class CollisionManager {
+
+    private final List<CollisionRule> rules;
+    private final List<BallObstacle> obstacles;
+
+    public CollisionManager() {
+        this.rules = CollisionRules.defaults(this);
+        this.obstacles = BallObstacles.defaults();
+    }
+
+    // Lets callers plug in their own strategies
+    public CollisionManager(List<CollisionRule> rules, List<BallObstacle> obstacles) {
+        this.rules = List.copyOf(rules);
+        this.obstacles = List.copyOf(obstacles);
+    }
 
     // Works out what the snake would hit by moving to nextHead
     public CollisionType classify(Point nextHead, Snake snake, Grid grid, Nutrient nutrient) {
 
-        if (checkWallCollision(nextHead, grid)) {
-            return CollisionType.WALL;
+        for (CollisionRule rule : rules) {
+            Optional<CollisionType> type = rule.detect(nextHead, snake, grid, nutrient);
+            if (type.isPresent()) {
+                return type.get();
+            }
         }
 
-        if (getCollidingDirt(nextHead, grid) != null) {
-            return CollisionType.DIRT;
+        return CollisionType.FREE;
+    }
+
+    // Moves a ball by one cell and handles whatever it runs into.
+    // Returns true when the ball is finished (collected or out of bounces).
+    public boolean stepBall(Ball ball, SnakeGame game) {
+
+        Point next = ball.getNextPosition();
+
+        // Back at the snake: the ball is collected
+        if (game.snakeCells().contains(next)) {
+            collectBall(game);
+            return true;
         }
 
-        boolean grow = checkNutrientCollision(nextHead, nutrient);
+        boolean blocked = false;
 
-        if (checkSelfCollision(nextHead, snake, grow)) {
-            return CollisionType.SELF;
+        for (BallObstacle obstacle : obstacles) {
+            if (obstacle.blocks(next, ball, game)) {
+                blocked = true;
+                break;
+            }
         }
 
-        return grow ? CollisionType.NUTRIENT : CollisionType.FREE;
+        if (blocked) {
+            ball.bounce();
+            game.getEvents().publish(GameEvent.BALL_BOUNCED);
+            return ball.isSpent();
+        }
+
+        ball.moveTo(next);
+        return false;
+    }
+
+    // Collects every ball that the snake is now touching
+    public void collectBalls(SnakeGame game) {
+
+        List<Point> snakeCells = game.snakeCells();
+        Iterator<Ball> it = game.getBalls().iterator();
+
+        while (it.hasNext()) {
+            if (snakeCells.contains(it.next().getPosition())) {
+                it.remove();
+                collectBall(game);
+            }
+        }
+    }
+
+    private void collectBall(SnakeGame game) {
+        game.getSnake().returnBall();
+        game.getEvents().publish(GameEvent.BALL_COLLECTED);
     }
 
     // Checks if two positions overlap

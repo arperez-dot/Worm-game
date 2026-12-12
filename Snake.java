@@ -7,6 +7,9 @@ import java.util.ArrayList;
 
 public class Snake {
 
+    public static final int STARTING_BALLS = 3;
+    public static final int DEFAULT_MAX_BALLS_IN_FLIGHT = 1;
+
     private final int startX;
     private final int startY;
 
@@ -20,6 +23,13 @@ public class Snake {
     // Direction requested by the player, applied at the next tick
     private int pendingX;
     private int pendingY;
+
+    // Segments still to be added (one per move), e.g. from a growth power-up
+    private int pendingGrowth;
+
+    // Balls the snake can still launch, and how many may be in flight at once
+    private int ballsAvailable;
+    private int maxBallsInFlight;
 
     public Snake(int startX, int startY) {
         this.startX = startX;
@@ -41,6 +51,14 @@ public class Snake {
 
     public int getLength() {
         return body.size() + 1;
+    }
+
+    public int getDirectionX() {
+        return velocityX;
+    }
+
+    public int getDirectionY() {
+        return velocityY;
     }
 
     // Queues a direction change. It is compared to the direction actually
@@ -74,11 +92,26 @@ public class Snake {
         return new Point(head.x + velocityX, head.y + velocityY);
     }
 
+    // Adds segments over the next few moves
+    public void queueGrowth(int segments) {
+        pendingGrowth += segments;
+    }
+
+    public boolean hasPendingGrowth() {
+        return pendingGrowth > 0;
+    }
+
     // Moves the snake one cell
     public void move(boolean grow) {
 
+        boolean addSegment = grow || pendingGrowth > 0;
+
+        if (!grow && pendingGrowth > 0) {
+            pendingGrowth--;
+        }
+
         // Grow at the tail
-        if (grow) {
+        if (addSegment) {
             if (body.isEmpty()) {
                 body.add(new Point(head));
             } else {
@@ -116,6 +149,28 @@ public class Snake {
         return !body.isEmpty();
     }
 
+    // ---- Balls ----
+
+    public int getBallsAvailable() {
+        return ballsAvailable;
+    }
+
+    public int getMaxBallsInFlight() {
+        return maxBallsInFlight;
+    }
+
+    public void setMaxBallsInFlight(int max) {
+        maxBallsInFlight = max;
+    }
+
+    public void useBall() {
+        ballsAvailable--;
+    }
+
+    public void returnBall() {
+        ballsAvailable++;
+    }
+
     // Reset to the starting position with the starting 3 segments
     public void resetPosition() {
 
@@ -130,32 +185,43 @@ public class Snake {
         velocityY = 0;
         pendingX = 1;
         pendingY = 0;
+
+        pendingGrowth = 0;
+        ballsAvailable = STARTING_BALLS;
+        maxBallsInFlight = DEFAULT_MAX_BALLS_IN_FLIGHT;
     }
 
     public void draw(Graphics g, int tileSize) {
 
-        // Snake head
-        g.setColor(Color.GREEN);
+        // Body first, so the head is drawn on top
+        for (int i = 0; i < body.size(); i++) {
 
-        g.fill3DRect(
-            head.x * tileSize,
-            head.y * tileSize,
-            tileSize,
-            tileSize,
-            true
-        );
+            Point part = body.get(i);
+            Point ahead = (i == 0) ? head : body.get(i - 1);
 
-        // Snake body
-        g.setColor(new Color(0, 180, 0));
+            // A segment is horizontal when the one in front of it is on the same row
+            String texture = (part.y == ahead.y) ? "body_horizontal" : "body_vertical";
 
-        for (Point part : body) {
-            g.fill3DRect(
-                part.x * tileSize,
-                part.y * tileSize,
-                tileSize,
-                tileSize,
-                true
-            );
+            drawCell(g, texture, part, tileSize, new Color(0, 180, 0));
         }
+
+        drawCell(g, headTexture(), head, tileSize, Color.GREEN);
+    }
+
+    private String headTexture() {
+
+        if (velocityX > 0) return "head_right";
+        if (velocityX < 0) return "head_left";
+        if (velocityY > 0) return "head_down";
+        return "head_up";
+    }
+
+    private void drawCell(Graphics g, String texture, Point cell, int tileSize, Color fallback) {
+
+        int x = cell.x * tileSize;
+        int y = cell.y * tileSize;
+
+        Textures.draw(g, texture, x, y, tileSize, tileSize);
+
     }
 }
